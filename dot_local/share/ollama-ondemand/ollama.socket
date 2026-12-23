@@ -1,0 +1,10 @@
+[Unit]
+Description=Ollama API socket (on-demand activation)
+
+[Socket]
+ListenStream=127.0.0.1:11434
+Service=ollama-proxy.service
+NoDelay=true
+
+[Install]
+WantedBy=sockets.target

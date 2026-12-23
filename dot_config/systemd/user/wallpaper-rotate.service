@@ -1,0 +1,6 @@
+[Unit]
+Description=Rotate desktop wallpaper via feh (0 MiB idle)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/i3/scripts/wallpaper-rotate.sh
