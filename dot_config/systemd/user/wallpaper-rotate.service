@@ -1,5 +1,6 @@
 [Unit]
 Description=Rotate desktop wallpaper via feh (0 MiB idle)
+ConditionEnvironment=DISPLAY
 
 [Service]
 Type=oneshot

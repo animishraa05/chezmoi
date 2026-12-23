@@ -1,6 +1,12 @@
 #!/bin/sh
 # Run with sudo to switch ollama.service to 0 MiB idle socket activation.
 set -eu
+
+if ! command -v ollama >/dev/null 2>&1 || [ ! -f /usr/lib/systemd/system/ollama.service ]; then
+    echo "ollama is not installed yet. Install it first (e.g. sudo pacman -S ollama), then re-run this script." >&2
+    exit 1
+fi
+
 DIR="$(cd "$(dirname "$0")" && pwd)"
 
 mkdir -p /etc/systemd/system/ollama.service.d
