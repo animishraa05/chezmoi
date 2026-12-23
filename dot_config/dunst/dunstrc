@@ -61,5 +61,5 @@
 [urgency_critical]
     background = "#7e98e8"
     foreground = "#141415"
-    timeout = 0
+    timeout = 10
     highlight = "#d8647e"

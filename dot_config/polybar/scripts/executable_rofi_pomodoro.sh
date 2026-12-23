@@ -37,8 +37,9 @@ case "$CHOICE" in
             exit 1
         fi
 
+        # The timer core prompts for the topic and only starts (and notifies)
+        # once a topic has been supplied.
         "$POMODORO" start "$WORK" "$CHILL"
-        dunstify -u low "Pomodoro" "Started: ${WORK}m work / ${CHILL}m break"
         ;;
     Stats)
         kitty --title "Pomodoro Stats" -e python3 "$STATS" &
@@ -49,7 +50,6 @@ case "$CHOICE" in
         CHILL=$(echo "$CHOICE" | cut -d'/' -f2 | tr -d ' ')
         if [[ "$WORK" =~ ^[0-9]+$ ]] && [[ "$CHILL" =~ ^[0-9]+$ ]]; then
             "$POMODORO" start "$WORK" "$CHILL"
-            dunstify -u low "Pomodoro" "Started: ${WORK}m work / ${CHILL}m break"
         fi
         ;;
 esac

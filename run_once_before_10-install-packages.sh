@@ -4,16 +4,13 @@
 # Runs once, before the rest of the chezmoi apply. Safe to re-run: pacman -S
 # on already-installed packages is a no-op, and --needed stops it upgrading
 # things you already have.
-#
-# Uncomment an optional package below to have it installed as well.
 
 set -euo pipefail
 
 PACKAGES=(
     # --- Core / session ---
     i3-wm                   # the WM binary is /usr/bin/i3, package is i3-wm
-    lightdm                 # login manager; without this there is no way in
-    lightdm-gtk-greeter     # greeter lightdm uses
+    ly                      # TUI login manager (replaces lightdm)
     xorg-xinit
     xorg-server
     xorg-xrandr
@@ -22,8 +19,15 @@ PACKAGES=(
     xorg-xdpyinfo
     xorg-xprop
     xorg-xkill
+    polkit-gnome            # polkit auth agent launched in i3/autostart.conf
+    xdg-utils
     adwaita-cursors
     adwaita-icon-theme
+
+    # --- Audio (PipeWire) ---
+    pipewire
+    pipewire-pulse
+    wireplumber
 
     # --- Shell & terminal ---
     fish
@@ -48,13 +52,15 @@ PACKAGES=(
     rofi
     dunst
     picom
+    redshift                # blue light filter
+    fcitx5                  # input method
 
     # --- File manager ---
     yazi
 
     # --- Browser ---
     qutebrowser
-    python-adblock        # Brave ABP engine for qutebrowser's adblocker
+    python-adblock          # Brave ABP engine for qutebrowser's adblocker
 
     # --- Media / misc apps referenced by keybindings ---
     mpv
@@ -62,7 +68,7 @@ PACKAGES=(
     wget
     lazygit
     fastfetch
-    feh
+    feh                     # wallpaper setter (used by wallpaper-rotate.timer)
     eza
     bat
     fd
@@ -70,7 +76,9 @@ PACKAGES=(
     zoxide
 
     # --- Hardware / desktop integration ---
-    blueman                 # bluetooth tray + applet
+    networkmanager
+    network-manager-applet  # NOT "nm-applet" - that is the binary name
+    blueman                 # launched on demand via bt-on-demand.sh (no autostart)
     bluez-utils
     easyeffects             # audio effects (pipewire)
     gst-plugin-pipewire
@@ -78,12 +86,8 @@ PACKAGES=(
     intel-media-driver
     inotify-tools
     gvfs-mtp                # phone file access over MTP
-
-    # --- Desktop integration ---
     brightnessctl           # backlight; harmless on machines without one
     upower                  # power/battery reporting
-    network-manager-applet  # NOT "nm-applet" - that is the binary name
-    variety                 # wallpaper rotation
     htop
 
     # --- Optional extras ---
@@ -94,7 +98,6 @@ PACKAGES=(
 )
 
 # --- AUR-only packages ---
-# Not in the official repos, so they cannot go in the list above.
 # betterlockscreen is bound to mod+shift+x in i3/keymaps.conf.
 AUR_PACKAGES=(
     betterlockscreen
@@ -145,8 +148,8 @@ elif command -v paru &>/dev/null; then
         echo ">>> paru failed for: ${aur_missing[*]} (continuing)" >&2
 else
     echo ">>> AUR packages need installing: ${aur_missing[*]}" >&2
-    echo ">>> no AUR helper found. Install yay or paru, then re-run:" >&2
-    echo ">>>     sudo pacman -S --needed ${aur_missing[*]}" >&2
+    echo ">>> no AUR helper found. Install yay or paru, then run:" >&2
+    echo ">>>     yay -S --needed ${aur_missing[*]}" >&2
 fi
 
 echo "--> package install complete"

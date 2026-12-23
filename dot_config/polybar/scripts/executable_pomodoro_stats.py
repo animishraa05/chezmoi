@@ -3,59 +3,45 @@
 Pomodoro Stats TUI — by ani
 Textual-based dashboard for daily, weekly, and monthly focus tracking.
 """
-import csv
+
 import datetime
 import calendar
-from pathlib import Path
 from collections import defaultdict
-from typing import Sequence
+
+from pomodoro_lib import stats_data
 
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Container, Horizontal, Vertical, VerticalScroll
-from textual.widgets import Label, Button, Sparkline, DataTable, Rule, Footer, Header
+from textual.containers import Container, Horizontal, VerticalScroll
+from textual.widgets import Label, Button, Sparkline, DataTable, Rule, Footer
 from textual.reactive import reactive
 
-CSV_PATH = Path.home() / ".local" / "share" / "pomodoro_history.csv"
-
 # ─── Color palette (Catppuccin Mocha) ─────────────────────────────────────────
-C_BASE    = "#1e1e2e"
-C_MANTLE  = "#181825"
-C_CRUST   = "#11111b"
-C_SURFACE0= "#313244"
-C_SURFACE1= "#45475a"
+C_BASE = "#1e1e2e"
+C_MANTLE = "#181825"
+C_CRUST = "#11111b"
+C_SURFACE0 = "#313244"
+C_SURFACE1 = "#45475a"
 C_OVERLAY = "#6c7086"
-C_TEXT    = "#cdd6f4"
+C_TEXT = "#cdd6f4"
 C_SUBTEXT = "#bac2de"
-C_BLUE    = "#89b4fa"
-C_LAVENDER= "#b4befe"
-C_GREEN   = "#a6e3a1"
-C_YELLOW  = "#f9e2af"
-C_PEACH   = "#fab387"
-C_RED     = "#f38ba8"
-C_MAUVE   = "#cba6f7"
-C_TEAL    = "#94e2d5"
-C_SKY     = "#89dceb"
+C_BLUE = "#89b4fa"
+C_LAVENDER = "#b4befe"
+C_GREEN = "#a6e3a1"
+C_YELLOW = "#f9e2af"
+C_PEACH = "#fab387"
+C_RED = "#f38ba8"
+C_MAUVE = "#cba6f7"
+C_TEAL = "#94e2d5"
+C_SKY = "#89dceb"
 
 
 # ─── Data helpers ──────────────────────────────────────────────────────────────
 
+
 def load_data():
-    """Load all pomodoro sessions from the CSV log."""
-    data = []
-    if CSV_PATH.exists():
-        with open(CSV_PATH, "r") as f:
-            for row in csv.reader(f):
-                if len(row) >= 3:
-                    try:
-                        dt       = datetime.datetime.fromisoformat(row[0])
-                        duration = int(row[1])
-                        ptype    = row[2].strip()
-                        if duration > 0:
-                            data.append({"dt": dt, "duration": duration, "type": ptype})
-                    except (ValueError, IndexError):
-                        pass
-    return data
+    """Load work sessions folded from the canonical JSONL event log."""
+    return stats_data()
 
 
 def fmt_duration(seconds: int) -> str:
@@ -69,14 +55,20 @@ def fmt_duration(seconds: int) -> str:
 
 def heat_class(minutes: int) -> str:
     """Return CSS class based on focus intensity."""
-    if   minutes == 0:   return "zero"
-    elif minutes <= 30:  return "heat1"
-    elif minutes <= 60:  return "heat2"
-    elif minutes <= 120: return "heat3"
-    else:                return "heat4"
+    if minutes == 0:
+        return "zero"
+    elif minutes <= 30:
+        return "heat1"
+    elif minutes <= 60:
+        return "heat2"
+    elif minutes <= 120:
+        return "heat3"
+    else:
+        return "heat4"
 
 
 # ─── Views ─────────────────────────────────────────────────────────────────────
+
 
 class TodayView(VerticalScroll):
     """24-hour timeline and session list for today."""
@@ -86,66 +78,73 @@ class TodayView(VerticalScroll):
         self.data = data
 
     def compose(self) -> ComposeResult:
-        today      = datetime.datetime.now().date()
+        today = datetime.datetime.now().date()
         today_data = [d for d in self.data if d["dt"].date() == today]
 
-        total_s    = sum(d["duration"] for d in today_data)
+        total_s = sum(d["duration"] for d in today_data)
         session_ct = len(today_data)
 
-        yield Label(f"🍅  Today — {datetime.date.today().strftime('%A, %d %B %Y')}", classes="view-title")
+        yield Label(
+            f"🍅  Today — {datetime.date.today().strftime('%A, %d %B %Y')}",
+            classes="view-title",
+        )
         yield Rule(line_style="heavy")
 
         # Summary row
         with Horizontal(classes="stats-row"):
-            yield Label(f"Total Focus\n[bold]{fmt_duration(total_s)}[/]",   classes="stat-card")
-            yield Label(f"Sessions\n[bold]{session_ct}[/]",                  classes="stat-card")
+            yield Label(
+                f"Total Focus\n[bold]{fmt_duration(total_s)}[/]", classes="stat-card"
+            )
+            yield Label(f"Sessions\n[bold]{session_ct}[/]", classes="stat-card")
             avg = (total_s // session_ct // 60) if session_ct else 0
-            yield Label(f"Avg Session\n[bold]{avg}m[/]",                     classes="stat-card")
+            yield Label(f"Avg Session\n[bold]{avg}m[/]", classes="stat-card")
 
         yield Rule()
 
         if not today_data:
-            yield Label("\n  No sessions logged yet today. Start a Pomodoro! 🚀", classes="empty-msg")
+            yield Label(
+                "\n  No sessions logged yet today. Start a Pomodoro! 🚀",
+                classes="empty-msg",
+            )
             return
 
         # ASCII 24h timeline  (each char = 30 min block)
         yield Label("  24-Hour Timeline (each block = 30 min)", classes="section-title")
         timeline = ["░"] * 48  # 48 × 30min = 24h
         for d in today_data:
-            end   = d["dt"]
-            start = end - datetime.timedelta(seconds=d["duration"])
+            end = d["dt"]
+            start = d["start"]
             s_idx = max(0, int((start.hour * 60 + start.minute) // 30))
             e_idx = min(47, int((end.hour * 60 + end.minute) // 30))
             for i in range(s_idx, e_idx + 1):
                 timeline[i] = "█"
 
-        hour_labels = "".join(
-            f"{h:02d}" if h % 3 == 0 else "  "
-            for h in range(0, 24)
-        )
+        hour_labels = "".join(f"{h:02d}" if h % 3 == 0 else "  " for h in range(0, 24))
         bar = "".join(timeline)
         yield Label(f"  [dim]{hour_labels}[/]", classes="timeline-hours")
-        yield Label(f"  [{C_MAUVE}]{bar}[/]",   classes="timeline-bar")
+        yield Label(f"  [{C_MAUVE}]{bar}[/]", classes="timeline-bar")
 
         yield Rule()
         yield Label("  Session Log", classes="section-title")
 
         table = DataTable(cursor_type="row")
-        table.add_columns("#", "Start", "End", "Duration", "Status")
+        table.add_columns("#", "Start", "End", "Duration", "Topic", "Status")
         for idx, d in enumerate(today_data, 1):
-            end   = d["dt"]
-            start = end - datetime.timedelta(seconds=d["duration"])
+            end = d["dt"]
+            start = d["start"]
             dur_m = d["duration"] // 60
             read_dur = f"{dur_m}m"
+            topic = d.get("topic") or "unlabeled"
+            note = d.get("note") or ""
+            if note:
+                topic = f"{topic} — {note}"
 
-            # Determine if full or partial
-            # We can't know the original planned duration from the log alone,
-            # so we just show "Work" uniformly
             table.add_row(
                 str(idx),
                 start.strftime("%H:%M"),
                 end.strftime("%H:%M"),
                 read_dur,
+                topic,
                 f"[{C_GREEN}]Work[/]",
             )
         yield table
@@ -159,7 +158,7 @@ class WeeklyView(VerticalScroll):
         self.data = data
 
     def compose(self) -> ComposeResult:
-        today         = datetime.datetime.now().date()
+        today = datetime.datetime.now().date()
         start_of_week = today - datetime.timedelta(days=today.weekday())
 
         week_mins = defaultdict(int)
@@ -169,17 +168,30 @@ class WeeklyView(VerticalScroll):
                 if d["type"] == "work":
                     week_mins[day] += d["duration"] // 60
 
-        yield Label(f"📊  Week of {start_of_week.strftime('%d %b')} – {(start_of_week + datetime.timedelta(6)).strftime('%d %b %Y')}", classes="view-title")
+        yield Label(
+            f"📊  Week of {start_of_week.strftime('%d %b')} – {(start_of_week + datetime.timedelta(6)).strftime('%d %b %Y')}",
+            classes="view-title",
+        )
         yield Rule(line_style="heavy")
 
-        days      = [start_of_week + datetime.timedelta(days=i) for i in range(7)]
+        days = [start_of_week + datetime.timedelta(days=i) for i in range(7)]
         spark_dat = [float(week_mins[d]) for d in days]
-        total_m   = int(sum(spark_dat))
-        best_day  = days[spark_dat.index(max(spark_dat))] if any(v > 0 for v in spark_dat) else None
+        total_m = int(sum(spark_dat))
+        best_day = (
+            days[spark_dat.index(max(spark_dat))]
+            if any(v > 0 for v in spark_dat)
+            else None
+        )
 
         with Horizontal(classes="stats-row"):
-            yield Label(f"Week Total\n[bold]{total_m // 60}h {total_m % 60}m[/]", classes="stat-card")
-            yield Label(f"Best Day\n[bold]{best_day.strftime('%A') if best_day else '—'}[/]", classes="stat-card")
+            yield Label(
+                f"Week Total\n[bold]{total_m // 60}h {total_m % 60}m[/]",
+                classes="stat-card",
+            )
+            yield Label(
+                f"Best Day\n[bold]{best_day.strftime('%A') if best_day else '—'}[/]",
+                classes="stat-card",
+            )
             days_active = sum(1 for v in spark_dat if v > 0)
             yield Label(f"Active Days\n[bold]{days_active} / 7[/]", classes="stat-card")
 
@@ -189,12 +201,15 @@ class WeeklyView(VerticalScroll):
             yield Label("\n  No focus sessions this week yet.", classes="empty-msg")
         else:
             yield Label("  Focus minutes per day", classes="section-title")
-            yield Sparkline(spark_dat, summary_function=max,
-                            min_color=C_TEAL, max_color=C_MAUVE)
+            yield Sparkline(
+                spark_dat, summary_function=max, min_color=C_TEAL, max_color=C_MAUVE
+            )
 
         # Day labels aligned under sparkline
         day_labels = "   ".join(
-            f"[bold {C_YELLOW}]{d.strftime('%a')}[/]" if d == today else d.strftime("%a")
+            f"[bold {C_YELLOW}]{d.strftime('%a')}[/]"
+            if d == today
+            else d.strftime("%a")
             for d in days
         )
         yield Label(f"\n  {day_labels}", classes="axis-label")
@@ -205,15 +220,31 @@ class WeeklyView(VerticalScroll):
         table = DataTable(cursor_type="row")
         table.add_columns("Day", "Date", "Focus Time", "Sessions", "Intensity")
         for d in days:
-            mins     = week_mins[d]
-            sessions = sum(1 for s in self.data
-                           if s["dt"].date() == d and s["type"] == "work")
-            intensity = ("🔥 High" if mins > 120
-                         else "🟡 Medium" if mins > 60
-                         else "🟢 Low" if mins > 0
-                         else "⬛ Rest")
-            label = f"[bold {C_YELLOW}]{d.strftime('%A')}[/]" if d == today else d.strftime("%A")
-            table.add_row(label, d.strftime("%d %b"), fmt_duration(mins * 60), str(sessions), intensity)
+            mins = week_mins[d]
+            sessions = sum(
+                1 for s in self.data if s["dt"].date() == d and s["type"] == "work"
+            )
+            intensity = (
+                "🔥 High"
+                if mins > 120
+                else "🟡 Medium"
+                if mins > 60
+                else "🟢 Low"
+                if mins > 0
+                else "⬛ Rest"
+            )
+            label = (
+                f"[bold {C_YELLOW}]{d.strftime('%A')}[/]"
+                if d == today
+                else d.strftime("%A")
+            )
+            table.add_row(
+                label,
+                d.strftime("%d %b"),
+                fmt_duration(mins * 60),
+                str(sessions),
+                intensity,
+            )
         yield table
 
 
@@ -225,7 +256,7 @@ class MonthlyView(VerticalScroll):
         self.data = data
 
     def compose(self) -> ComposeResult:
-        today       = datetime.datetime.now().date()
+        today = datetime.datetime.now().date()
         year, month = today.year, today.month
 
         daily_mins = defaultdict(int)
@@ -236,24 +267,30 @@ class MonthlyView(VerticalScroll):
         yield Label(f"📅  {calendar.month_name[month]} {year}", classes="view-title")
         yield Rule(line_style="heavy")
 
-        total_m   = sum(daily_mins.values())
-        active_d  = len([v for v in daily_mins.values() if v > 0])
+        total_m = sum(daily_mins.values())
+        active_d = len([v for v in daily_mins.values() if v > 0])
         best_mins = max(daily_mins.values()) if daily_mins else 0
 
         with Horizontal(classes="stats-row"):
-            yield Label(f"Month Total\n[bold]{fmt_duration(total_m * 60)}[/]",        classes="stat-card")
-            yield Label(f"Active Days\n[bold]{active_d}[/]",                          classes="stat-card")
-            yield Label(f"Best Day\n[bold]{fmt_duration(best_mins * 60)}[/]",         classes="stat-card")
+            yield Label(
+                f"Month Total\n[bold]{fmt_duration(total_m * 60)}[/]",
+                classes="stat-card",
+            )
+            yield Label(f"Active Days\n[bold]{active_d}[/]", classes="stat-card")
+            yield Label(
+                f"Best Day\n[bold]{fmt_duration(best_mins * 60)}[/]",
+                classes="stat-card",
+            )
 
         yield Rule()
 
         # Legend
         with Horizontal(classes="legend-row"):
             yield Label(f"[{C_SURFACE1}]░[/] 0m", classes="legend-item")
-            yield Label(f"[{C_TEAL}]▓[/] ≤30m",   classes="legend-item")
-            yield Label(f"[{C_GREEN}]▓[/] ≤60m",  classes="legend-item")
-            yield Label(f"[{C_YELLOW}]▓[/] ≤2h",   classes="legend-item")
-            yield Label(f"[{C_RED}]▓[/] >2h",      classes="legend-item")
+            yield Label(f"[{C_TEAL}]▓[/] ≤30m", classes="legend-item")
+            yield Label(f"[{C_GREEN}]▓[/] ≤60m", classes="legend-item")
+            yield Label(f"[{C_YELLOW}]▓[/] ≤2h", classes="legend-item")
+            yield Label(f"[{C_RED}]▓[/] >2h", classes="legend-item")
 
         yield Rule()
 
@@ -272,17 +309,17 @@ class MonthlyView(VerticalScroll):
                 if day == 0:
                     cells.append("     ")
                 else:
-                    mins  = daily_mins[day]
-                    hc    = heat_class(mins)
+                    mins = daily_mins[day]
+                    hc = heat_class(mins)
                     color = {
-                        "zero":  C_SURFACE1,
+                        "zero": C_SURFACE1,
                         "heat1": C_TEAL,
                         "heat2": C_GREEN,
                         "heat3": C_YELLOW,
                         "heat4": C_RED,
                     }[hc]
-                    char  = "░" if mins == 0 else "█"
-                    mark  = "*" if day == today.day else " "
+                    char = "░" if mins == 0 else "█"
+                    mark = "*" if day == today.day else " "
                     cells.append(f"[{color}]{char} {day:02d}{mark}[/]")
             yield Label("  " + "  ".join(cells), classes="cal-week-row")
 
@@ -305,6 +342,7 @@ class MonthlyView(VerticalScroll):
 
 
 # ─── Main App ──────────────────────────────────────────────────────────────────
+
 
 class PomodoroStatsApp(App):
     """Pomodoro Stats Dashboard."""
@@ -482,12 +520,12 @@ class PomodoroStatsApp(App):
     """
 
     BINDINGS = [
-        Binding("1",       "view_today",   "Today",   show=True),
-        Binding("2",       "view_weekly",  "Weekly",  show=True),
-        Binding("3",       "view_monthly", "Monthly", show=True),
-        Binding("r",       "refresh",      "Refresh", show=True),
-        Binding("q",       "quit",         "Quit",    show=True),
-        Binding("ctrl+c",  "quit",         "",        show=False),
+        Binding("1", "view_today", "Today", show=True),
+        Binding("2", "view_weekly", "Weekly", show=True),
+        Binding("3", "view_monthly", "Monthly", show=True),
+        Binding("r", "refresh", "Refresh", show=True),
+        Binding("q", "quit", "Quit", show=True),
+        Binding("ctrl+c", "quit", "", show=False),
     ]
 
     current_view: reactive[str] = reactive("today")
@@ -498,12 +536,12 @@ class PomodoroStatsApp(App):
         with Container(id="sidebar"):
             yield Label("🍅\nPOMO\nSTATS", classes="sidebar-logo")
             yield Rule(line_style="heavy")
-            yield Button("1  Today",   id="btn_today",   classes="nav-btn -active")
-            yield Button("2  Weekly",  id="btn_weekly",  classes="nav-btn")
+            yield Button("1  Today", id="btn_today", classes="nav-btn -active")
+            yield Button("2  Weekly", id="btn_weekly", classes="nav-btn")
             yield Button("3  Monthly", id="btn_monthly", classes="nav-btn")
             yield Rule()
             yield Button("R  Refresh", id="btn_refresh", classes="refresh-btn")
-            yield Button("Q  Quit",    id="btn_quit",    classes="quit-btn")
+            yield Button("Q  Quit", id="btn_quit", classes="quit-btn")
 
         with Container(id="content-area"):
             yield TodayView(self.data)
@@ -529,8 +567,8 @@ class PomodoroStatsApp(App):
             child.remove()
 
         view_map = {
-            "today":   TodayView,
-            "weekly":  WeeklyView,
+            "today": TodayView,
+            "weekly": WeeklyView,
             "monthly": MonthlyView,
         }
         content.mount(view_map[view_id](self.data))
@@ -538,9 +576,14 @@ class PomodoroStatsApp(App):
 
     # ── Action handlers (keyboard) ──────────────────────────────────────────
 
-    def action_view_today(self)   -> None: self._switch_view("today")
-    def action_view_weekly(self)  -> None: self._switch_view("weekly")
-    def action_view_monthly(self) -> None: self._switch_view("monthly")
+    def action_view_today(self) -> None:
+        self._switch_view("today")
+
+    def action_view_weekly(self) -> None:
+        self._switch_view("weekly")
+
+    def action_view_monthly(self) -> None:
+        self._switch_view("monthly")
 
     def action_refresh(self) -> None:
         self.data = load_data()
@@ -554,8 +597,8 @@ class PomodoroStatsApp(App):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         id_map = {
-            "btn_today":   "today",
-            "btn_weekly":  "weekly",
+            "btn_today": "today",
+            "btn_weekly": "weekly",
             "btn_monthly": "monthly",
         }
         if event.button.id == "btn_quit":

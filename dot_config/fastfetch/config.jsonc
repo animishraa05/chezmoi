@@ -1,18 +1,22 @@
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
-    "source": "~/.config/fastfetch/vagabond.txt",
+    "source": "arch",
+    "type": "builtin",
     "color": {
-      "1": "white"
+      "1": "light_cyan"
     },
     "padding": {
       "top": 2,
-      "left": 4,
-      "right": 6
+      "left": 0,
+      "right": 1
     }
   },
   "display": {
     "separator": " 󰁔 ",
+    "key": {
+      "width": 8
+    },
     "color": {
       "keys": "white"
     }
@@ -29,6 +33,10 @@
     },
     "break",
     {
+      "type": "host",
+      "key": "Host"
+    },
+    {
       "type": "os",
       "key": "OS",
       "format": "{2}"
@@ -42,20 +50,71 @@
       "key": "Uptime"
     },
     {
-      "type": "packages",
-      "key": "Packages"
+      "type": "initsystem",
+      "key": "Init"
     },
     {
       "type": "wm",
       "key": "WM"
     },
     {
+      "type": "display",
+      "key": "Display",
+      "format": "{width}x{height} @ {refresh-rate} Hz"
+    },
+    {
       "type": "terminal",
       "key": "Terminal"
     },
     {
+      "type": "shell",
+      "key": "Shell"
+    },
+    {
+      "type": "cpu",
+      "key": "CPU",
+      "format": "{code-name} @ {freq-max}"
+    },
+    {
+      "type": "gpu",
+      "key": "GPU",
+      "format": "{name} @ {frequency}"
+    },
+    {
       "type": "memory",
       "key": "Memory"
+    },
+    {
+      "type": "swap",
+      "key": "Swap"
+    },
+    {
+      "type": "disk",
+      "key": "Disk",
+      "format": "{size-used} / {size-total} ({size-percentage})"
+    },
+    {
+      "type": "packages",
+      "key": "Packages",
+      "format": "{pacman} pac, {flatpak-all} flat, {appimage} app"
+    },
+    {
+      "type": "processes",
+      "key": "Processes"
+    },
+    {
+      "type": "locale",
+      "key": "Locale"
+    },
+    {
+      "type": "datetime",
+      "key": "Date",
+      "format": "{weekday-short} {month-name-short} {day-in-month} {hour-pretty}:{minute-pretty}"
+    },
+    {
+      "type": "battery",
+      "key": "Battery",
+      "format": "{capacity} [{status}]"
     },
     "break"
   ]
